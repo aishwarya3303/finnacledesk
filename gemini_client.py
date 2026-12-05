@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from langsmith import traceable
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, stop_after_attempt, wait_exponential, RetryError
 
 load_dotenv()  # the keys come from .env; never print them
 
@@ -49,4 +49,44 @@ def call_gemini(message_text: str, system_instruction: str) -> dict:
       usage_metadata (prompt_token_count, candidates_token_count, total_token_count);
     - duration: the seconds the call took, including any retries.
     """
-    raise NotImplementedError("Module 1: fill in call_gemini()")
+    # Step 1: Start timing before any attempts
+    start_time = time.perf_counter()
+    
+    # Step 2: Define inner function with retry decorator
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=4))
+    def _make_api_call():
+        # Step 3: Create client and call API
+        client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=message_text,
+            config=types.GenerateContentConfig(system_instruction=system_instruction)
+        )
+        return response
+    
+    # Step 4: Call the inner function and handle RetryError
+    try:
+        response = _make_api_call()
+        
+        # Step 5: Extract response text and token counts
+        reply = response.text if hasattr(response, 'text') and response.text else ""
+        usage = response.usage_metadata
+        usage_metadata = {
+            "input_tokens": usage.prompt_token_count,
+            "output_tokens": usage.candidates_token_count,
+            "total_tokens": usage.total_token_count
+        }
+        
+        # Step 6: Calculate duration and return result
+        duration = time.perf_counter() - start_time
+        return {
+            "reply": reply,
+            "usage_metadata": usage_metadata,
+            "duration": duration
+        }
+    
+    except RetryError as e:
+        # Step 7: Handle exhausted retries
+        duration = time.perf_counter() - start_time
+        logger.error(f"Gemini API call failed after 3 attempts: {e}")
+        raise GeminiAPIError("Gemini API unavailable after 3 attempts")
