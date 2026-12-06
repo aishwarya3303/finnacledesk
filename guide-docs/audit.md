@@ -102,3 +102,8 @@ Module 3b will build the agent that decides when to call this tool. The chat pag
 ### Files changed
 - `finnacle_mcp_server/server.py`: Added imports (csv, Path), GetMyExpenseClaimsInput model, _load_expense_claims helper, and get_my_expense_claims tool (58 lines)
 
+## Commit, 2026-12-06T05:53:18Z
+**Student said:** "Please commit with the message "Module 3a: the claims tool""
+**Done:** Committed 7 files (369 insertions) with message "Module 3a: the claims tool". Working tree clean.
+**Decision:** Module 3a complete.
+
