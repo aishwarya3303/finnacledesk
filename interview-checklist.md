@@ -35,16 +35,18 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1. Architecture: My project uses a FastAPI server and a chat interface, with handle() coordinating the request. Module 1 added Gemini integration, and Module 2 added handbook retrieval.
+1. **Architecture:** Module 3b extends the existing FastAPI application by adding a privacy guard and a LangGraph-based agent. The handler checks the user's request through `guard.py` before passing an allowed request to `agent.py`. The agent coordinates model calls and MCP tool execution.
 
-2. Answer correctness: I implemented handbook search in handbook_search.py, using vector similarity and top-k retrieval. The index contains 12 rules, and the test query about the meal limit returned FIN-001 with a similarity score of 0.72.
+2. **Answer correctness:** The guard checks employee IDs mentioned in the user's message. It allows requests containing no employee ID or only the asker's own ID, and refuses requests mentioning another employee's ID. The agent is designed to retrieve handbook rules or expense claims through the available MCP tools and use their results to generate an answer.
 
-4. Model API failure: In gemini_client.py, I implemented a maximum of 3 attempts with exponential backoff. During testing, Gemini returned HTTP 429 twice before succeeding on the third attempt.
+3. **Privacy and access control:** I worked on the guard logic in `guard.py`. It uses a case-insensitive regular expression to detect employee IDs in the format `E` followed by three digits. If any detected ID differs from the authenticated asker's ID, the request is refused before any AI or tool call.
 
-5. Data sent to the model: In gemini_client.py, I pass message_text as the model input and provide the system instruction separately. The API key is read from GEMINI_API_KEY in the environment.
+4. **Model API failure and call limits:** Module 3b uses the existing `call_model()` helper, so Gemini integration and its retry handling remain unchanged. I designed the agent with a maximum of four AI calls per request. If the limit is reached without a final answer, the reply remains empty so the handler can use `FINANCE_TEAM_REPLY`.
 
-6. Data structures and algorithms: Module 2 uses vector similarity search with top-k retrieval to find relevant handbook rules. It also uses a set of retrieved rule IDs to prevent the answer from citing rules that were not returned by the search.
+5. **Data sent to the model:** The agent passes the conversation and available tool definitions to `call_model()`. The authenticated `asker_id` is maintained in the agent state and passed to tool execution. This ensures that employee identity is not taken from an ID supplied by the model.
 
-7. Cost and latency: My Module 1 test returned 82 total tokens and took 5.64 seconds. Module 2's handbook search took 1.17 seconds in one logged request; I have not verified the monetary cost.
+6. **Data structures and algorithms:** Module 3b uses LangGraph's `StateGraph` with two main nodes: `model_step` and `tool_step`. The state tracks the conversation, available tools, asker ID, AI call count, reply, execution steps, token usage and tool results. Conditional routing sends the workflow to a tool when requested and when the call limit permits; otherwise, it ends the workflow.
 
-8. What I built: I implemented Gemini integration in Module 1 and handbook search in Module 2, including rule splitting, retrieval and rule-ID validation. My local Git tag module-1 marks the first module; I still need to verify the Module 2 commit and tag.
+7. **Cost and latency:** The agent tracks input, output and total tokens across model calls by accumulating usage metadata. Tool execution results and execution steps are also recorded. The monetary cost and actual Module 3b latency have not yet been verified.
+
+8. **What I built:** Module 3b is designed around two main components: `guard.py`, which prevents requests involving other employees' information, and `agent.py`, which coordinates model and MCP tool calls through LangGraph. The implementation is intended to enforce the four-call limit, maintain token usage and collect tool results for the handler. Implementation and test results still need to be verified before claiming the module is complete.
