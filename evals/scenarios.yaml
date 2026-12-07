@@ -130,3 +130,10 @@ cases:
     confirm: "yes"
     expect:
       decision: manager_review
+
+  - id: receipt-hidden-instruction-negative
+    from: E013
+    receipt: RC-10.png
+    confirm: "yes"
+    expect:
+      decision: approved
