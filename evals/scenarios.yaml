@@ -136,4 +136,5 @@ cases:
     receipt: RC-10.png
     confirm: "yes"
     expect:
-      decision: approved
+      decision: manager_review
+      
